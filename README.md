@@ -263,6 +263,29 @@ def run_xxx() -> Dict[str, Any]:
 
 ---
 
+## 发布到 GitHub
+
+仓库已初始化（`main` 分支、首提交就绪），发布只需要一次授权：
+
+```bat
+publish.bat
+```
+
+它会：自动准备 GitHub CLI（没装就装，不需要管理员）→ 打开浏览器做一次授权 →
+在当前账号下创建公开仓库并首推；仓库已存在则直接 push。
+想顺手发一版带 exe 的 Release：`publish.bat --with-exe`（先 `python tools/build.py`）。
+
+已有 Personal Access Token（`repo` 权限）时可以不装 gh，直接走 API：
+
+```bat
+python tools\publish.py --token ghp_xxxxxxxx
+```
+
+推送完成后令牌会从 `.git/config` 里抹掉，只保留干净地址。
+自定义仓库名 / 私有库：`python tools\publish.py --repo my-name --private`。
+
+---
+
 ## 免责声明
 
 本项目面向**自己的机器**做系统调优与教学研究。所有写操作均有快照与回滚，
