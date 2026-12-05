@@ -240,8 +240,14 @@ def main() -> int:
     ap.add_argument("--private", action="store_true")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--with-exe", action="store_true")
+    ap.add_argument("--no-proxy", action="store_true",
+                    help="强制直连，忽略 HTTP(S)_PROXY（本机代理会掐断 GitHub 长连接时用）")
     ap.add_argument("--tag", default="v1.0.0")
     args = ap.parse_args()
+
+    if args.no_proxy:
+        urllib.request.install_opener(
+            urllib.request.build_opener(urllib.request.ProxyHandler({})))
 
     os.chdir(ROOT)
     TOKEN = args.token.strip()
