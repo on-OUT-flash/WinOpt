@@ -154,6 +154,30 @@ class Publisher:
             return payload["object"]["sha"]
         return None
 
+    def bootstrap(self) -> None:
+        """GitHub 对全空仓库拒绝 POST /git/blobs（409 Git Repository is empty）。
+
+        先用 contents API 落一个占位文件，让仓库拥有第一个提交，之后 blobs 才可用。
+        """
+        code, payload = api(f"{self.base}/contents/.bootstrap", "PUT", {
+            "message": "bootstrap", "content": base64.b64encode(b"winopt").decode()})
+        if code >= 400:
+            raise SystemExit(f"初始化空仓库失败 HTTP {code}："
+                             f"{json.dumps(payload, ensure_ascii=False)[:300]}")
+        log("空仓库已初始化（占位提交，稍后被历史覆盖）")
+
+    def is_bootstrap_only(self, head: str) -> bool:
+        """判断远端 main 是否只包含 bootstrap 的占位文件。"""
+        code, payload = api(f"{self.base}/git/commits/{head}")
+        if code != 200:
+            return False
+        tree_sha = payload["tree"]["sha"]
+        code, tree = api(f"{self.base}/git/trees/{tree_sha}")
+        if code != 200:
+            return False
+        names = [e.get("path") for e in tree.get("tree", [])]
+        return names == [".bootstrap"]
+
     def upload_blob(self, git_sha: str) -> str:
         if git_sha in self.blob_cache:
             return self.blob_cache[git_sha]
@@ -275,7 +299,13 @@ def main() -> int:
 
     head = pub.remote_head()
     commits = local_commits()
-    log(f"本地 {len(commits)} 个提交，远端 {'已有 main' if head else '为空'}")
+    ref_exists = head is not None
+    if head and pub.is_bootstrap_only(head):
+        head = None            # 远端只有占位提交，按空仓库处理
+    log(f"本地 {len(commits)} 个提交，远端 {'已有 main' if ref_exists else '为空'}")
+    if head is None and not ref_exists:
+        pub.bootstrap()
+        ref_exists = pub.remote_head() is not None
 
     if head is None:
         parent: list[str] = []
@@ -287,7 +317,7 @@ def main() -> int:
                 {"name": cm["author"], "email": cm["email"], "date": cm["date"]})]
             log(f"  [{idx}/{len(commits)}] {cm['message'].splitlines()[0][:48]} "
                 f"（{len(entries)} 个文件）")
-        pub.set_ref(parent[0], exists=False)
+        pub.set_ref(parent[0], exists=ref_exists)
         head = parent[0]
     else:
         # 远端已有历史：以远端树为基底，覆盖式同步工作区文件
