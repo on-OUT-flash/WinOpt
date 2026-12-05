@@ -20,6 +20,7 @@ snapshots/
 quarantine/
 _*.png
 AUDIT*
+.token
 
 # ---- 编辑器 / 系统 ----
 .vscode/
